@@ -1,4 +1,4 @@
-# Talk Like Elon — Web UI
+# Talk Like Elon - Web UI
 
 ## How to Run
 

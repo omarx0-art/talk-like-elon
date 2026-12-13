@@ -89,8 +89,8 @@ See Section 9 of `report.pdf`.
 
 ## Team
 
-- Omar Ashraf Hassan — 23010089
-- Abdelrahman Abdelsalam — 23011664
-- Osama Gamal Ragab — 23010046
-- Shehab Ahmed Hammam — 23010042
-- Sohayl Islam Anwer — 23012045
+- Omar Ashraf Hassan - 23010089
+- Abdelrahman Abdelsalam - 23011664
+- Osama Gamal Ragab - 23010046
+- Shehab Ahmed Hammam - 23010042
+- Sohayl Islam Anwer - 23012045

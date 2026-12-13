@@ -908,19 +908,3 @@ input[type="range"]::-moz-range-thumb {
     transition-duration: 0.01ms !important;
   }
 }
-
-/* AI-simulation disclaimer (ethics section of the report) */
-.ethics-note {
-  max-width: 1320px;
-  margin: 0 auto;
-  padding: 18px 32px 28px;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--ink-muted);
-  border-top: 1px solid var(--border);
-}
-
-.ethics-note strong {
-  color: var(--ink-secondary);
-  font-weight: 600;
-}

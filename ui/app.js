@@ -122,8 +122,8 @@ function updateTelemetry() {
   const count = state.exchanges.length;
   els.statCount.textContent = String(count);
   if (count === 0) {
-    els.statLastLatency.textContent = "—";
-    els.statAvgLatency.textContent = "—";
+    els.statLastLatency.textContent = "-";
+    els.statAvgLatency.textContent = "-";
     return;
   }
   const latest = state.exchanges[0].latency_ms;

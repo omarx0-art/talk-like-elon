@@ -41,7 +41,7 @@
 
 \pagestyle{fancy}
 \fancyhf{}
-\lhead{\small Talk Like Elon --- Course Project Report}
+\lhead{\small Talk Like Elon - Course Project Report}
 \rhead{\small AI Platforms (Fall 2026)}
 \cfoot{\small\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
@@ -51,9 +51,9 @@
 
 \begin{document}
 
-% -------------------- TITLE BLOCK --------------------
+% -------- TITLE BLOCK --------
 \begin{center}
-  {\small Faculty of Computers and Data Science --- Alexandria University}\\[2pt]
+  {\small Faculty of Computers and Data Science - Alexandria University}\\[2pt]
   {\small AI Platforms \textbullet\ Fall 2026 \textbullet\ Prof. Dr. Yasser Foad \textbullet\ TA: Ahmed Yousri}\\[12pt]
   {\LARGE\bfseries Talk Like Elon}\\[6pt]
   {\large Fine-Tuning, Quantizing, and Deploying a Small LLM with FastAPI}\\[12pt]
@@ -74,14 +74,14 @@
 \hrule
 \vspace{10pt}
 
-% -------------------- 1. DATASET --------------------
+% -------- 1. DATASET --------
 \section{Dataset}
 
 \subsection{Data Collection and Cleaning}
-To train a model that answers like Elon Musk, we built a clean question--answer dataset saved as \texttt{data/elon\_qa.json}. We combined two sources in \texttt{data\_pipeline.ipynb}:
+To train a model that answers like Elon Musk, we built a clean question-answer dataset saved as \texttt{data/elon\_qa.json}. We combined two sources in \texttt{data\_pipeline.ipynb}:
 \begin{enumerate}
-  \item \textbf{Interview Transcripts (\texttt{elon-musk-interviews.com}):} 782 verified question--answer pairs across 30 interviews.
-  \item \textbf{Hugging Face Corpus (\texttt{53gf4u1t/great-minds-character-corpus}):} 11,180 additional question--answer pairs from interviews, earnings calls, and shareholder Q\&A sessions.
+  \item \textbf{Interview Transcripts (\texttt{elon-musk-interviews.com}):} 782 verified question-answer pairs across 30 interviews.
+  \item \textbf{Hugging Face Corpus (\texttt{53gf4u1t/great-minds-character-corpus}):} 11,180 additional question-answer pairs from interviews, earnings calls, and shareholder Q\&A sessions.
 \end{enumerate}
 
 Together, we started with \textbf{11,962 candidate pairs}. Many raw pairs were noisy, too short, or depended on earlier conversation context. We applied strict filtering rules:
@@ -113,7 +113,7 @@ After cleaning, we kept \textbf{2,739 high-quality pairs} from 228 interview gro
 
 \begin{table}[H]
   \centering
-  \caption{Two sample question--answer pairs from \texttt{data/elon\_qa.json}.}
+  \caption{Two sample question-answer pairs from \texttt{data/elon\_qa.json}.}
   \begin{tabularx}{\linewidth}{@{}p{0.34\linewidth}X@{}}
     \toprule
     \textbf{Question (Interviewer)} & \textbf{Answer (Elon Musk)} \\
@@ -127,7 +127,7 @@ After cleaning, we kept \textbf{2,739 high-quality pairs} from 228 interview gro
   \end{tabularx}
 \end{table}
 
-% -------------------- 2. BASE MODEL --------------------
+% -------- 2. BASE MODEL --------
 \section{Base Model}
 
 We chose \textbf{\texttt{unsloth/Llama-3.2-3B-Instruct}} as our base model. It has \textbf{3 billion parameters}, which fits the project rule (1B to 4B parameters). We selected this model for three practical reasons:
@@ -137,7 +137,7 @@ We chose \textbf{\texttt{unsloth/Llama-3.2-3B-Instruct}} as our base model. It h
   \item \textbf{Fast CPU deployment:} After 4-bit \texttt{Q4\_K\_M} quantization, the file size is only 2.02\,GB, so it runs on CPU inside GitHub Codespaces without a GPU.
 \end{itemize}
 
-% -------------------- 3. FINE-TUNING --------------------
+% -------- 3. FINE-TUNING --------
 \section{Fine-Tuning}
 
 We fine-tuned the model in \texttt{notebook.ipynb} on Google Colab using a \textbf{Tesla T4 GPU} (14.56\,GB memory) and \textbf{Unsloth} with QLoRA. Every training example used the Llama-3 chat template with the following system prompt (copied unchanged into \texttt{app/config.py}):
@@ -169,7 +169,7 @@ The training loss started at \textbf{3.138} (step 10) and dropped steadily to a 
   \caption{Training and validation loss across 546 steps (2 epochs) from \texttt{outputs/training\_log.csv}.}
 \end{figure}
 
-% -------------------- 4. EVALUATION --------------------
+% -------- 4. EVALUATION --------
 \section{Evaluation}
 
 \subsection{Evaluation Method}
@@ -191,16 +191,16 @@ One metric alone cannot measure whether a model ``talks like Elon''. Therefore, 
     \toprule
     \textbf{Model} & \textbf{Perplexity $\downarrow$} & \textbf{ROUGE-L $\uparrow$} & \textbf{Embed. Sim.} & \textbf{Avg Words} & \textbf{``i mean'' / ``sort of''} \\
     \midrule
-    Real Elon (Reference) & --- & --- & --- & 79.60 & 38 / 24 \\
+    Real Elon (Reference) & - & - & - & 79.60 & 38 / 24 \\
     Base & 29.44 & 0.123 & 0.363 & 98.32 & 0 / 0 \\
-    Base + Elon prompt & --- & 0.134 & 0.397 & 123.47 & 16 / 0 \\
+    Base + Elon prompt & - & 0.134 & 0.397 & 123.47 & 16 / 0 \\
     \textbf{Fine-tuned (QLoRA)} & \textbf{12.32} & \textbf{0.147} & 0.305 & \textbf{65.17} & \textbf{100 / 38} \\
     \bottomrule
   \end{tabular}%
   }
 \end{table}
 
-Perplexity dropped sharply from \textbf{29.44} (base) to \textbf{12.32} (fine-tuned), and ROUGE-L improved from \textbf{0.123} to \textbf{0.147}. The base model produces long, formal answers (98--123 words) with almost no conversational fillers. The fine-tuned model produces shorter, direct answers (65.2 words on average) that match Elon's spoken style much better.
+Perplexity dropped sharply from \textbf{29.44} (base) to \textbf{12.32} (fine-tuned), and ROUGE-L improved from \textbf{0.123} to \textbf{0.147}. The base model produces long, formal answers (98-123 words) with almost no conversational fillers. The fine-tuned model produces shorter, direct answers (65.2 words on average) that match Elon's spoken style much better.
 
 \begin{figure}[H]
   \centering
@@ -234,7 +234,7 @@ Perplexity dropped sharply from \textbf{29.44} (base) to \textbf{12.32} (fine-tu
 
 \textbf{Where the model fails:} In Row 0, the question is vague and does not mention cars. The fine-tuned model keeps Elon's speaking style (\textit{``Yeah, I mean...''}) but jumps to an unrelated topic (self-driving cars). This happens because the small 3B model relies heavily on frequent training topics when a question is unclear.
 
-% -------------------- 5. QUANTIZATION --------------------
+% -------- 5. QUANTIZATION --------
 \section{Quantization}
 
 We exported the fine-tuned model to GGUF format with \textbf{4-bit \texttt{Q4\_K\_M} quantization} and tested it on CPU using \texttt{llama-cpp-python} on 20 held-out test questions (\texttt{outputs/quantization.csv}).
@@ -260,7 +260,7 @@ Quantization reduced the model size by \textbf{68.7\%} (from 6.44\,GB to 2.02\,G
   \caption{Comparison of model size and answer quality before and after \texttt{Q4\_K\_M} quantization.}
 \end{figure}
 
-% -------------------- 6. DEPLOYMENT --------------------
+% -------- 6. DEPLOYMENT --------
 \section{Deployment}
 
 The quantized GGUF model is hosted publicly on Hugging Face and the service, notebooks and interface live in a public GitHub repository:
@@ -330,12 +330,12 @@ Response (HTTP 200):
 }
 \end{lstlisting}
 
-The measured CPU latency in Codespaces was \textbf{21.96\,s} and \textbf{22.71\,s} for 128 generated tokens (about 5--6 tokens/s on 2 vCPU), measured by the service itself and confirmed by the wall-clock time of the HTTP call.
+The measured CPU latency in Codespaces was \textbf{21.96\,s} and \textbf{22.71\,s} for 128 generated tokens (about 5-6 tokens/s on 2 vCPU), measured by the service itself and confirmed by the wall-clock time of the HTTP call.
 
-% -------------------- 7. USER INTERFACE --------------------
+% -------- 7. USER INTERFACE --------
 \section{User Interface}
 
-We built a dark-mode web interface in the \texttt{ui/} folder using plain HTML, CSS, and JavaScript (zero build tools required). It connects directly to the public Codespaces port \texttt{8000} URL, lets the user configure \texttt{max\_new\_tokens}, \texttt{temperature}, and \texttt{seed}, shows \texttt{latency\_ms} on every answer, and displays clear error messages if the API is offline or returns an error. The API URL is kept in one setting (\texttt{DEFAULT\_API\_URL} in \texttt{ui/app.js}), can be changed from the \textbf{Endpoint} panel, or passed as \texttt{index.html?api=<url>}, and the page ends with a permanent notice that every answer is an AI simulation and not a real quote.
+We built a dark-mode web interface in the \texttt{ui/} folder using plain HTML, CSS, and JavaScript (zero build tools required). It connects directly to the public Codespaces port \texttt{8000} URL, lets the user configure \texttt{max\_new\_tokens}, \texttt{temperature}, and \texttt{seed}, shows \texttt{latency\_ms} on every answer, and displays clear error messages if the API is offline or returns an error. The API URL is kept in one setting (\texttt{DEFAULT\_API\_URL} in \texttt{ui/app.js}), can be changed from the \textbf{Endpoint} panel, or passed as \texttt{index.html?api=<url>}.
 
 \begin{figure}[H]
   \centering
@@ -343,7 +343,7 @@ We built a dark-mode web interface in the \texttt{ui/} folder using plain HTML, 
   \caption{Dark-mode web interface (\texttt{ui/index.html}) answering a live question through the public Codespaces URL. The latency is shown for the answer and the session telemetry tracks the active host.}
 \end{figure}
 
-% -------------------- 8. TEAM WORK --------------------
+% -------- 8. TEAM WORK --------
 \section{Team Work}
 
 \begin{table}[H]
@@ -372,7 +372,7 @@ We built a dark-mode web interface in the \texttt{ui/} folder using plain HTML, 
   \end{tabularx}
 \end{table}
 
-% -------------------- 9. LIMITATIONS AND ETHICS --------------------
+% -------- 9. LIMITATIONS AND ETHICS --------
 \section{Limitations and Ethics}
 
 Because this model speaks in the first person as a real public figure (Elon Musk), it carries important limitations and ethical risks:
@@ -384,7 +384,7 @@ Because this model speaks in the first person as a real public figure (Elon Musk
 
 \textbf{How to reduce these risks:}
 \begin{enumerate}
-  \item Always show a clear notice in the UI and API documentation that responses are AI-generated simulations, not real quotes.
+  \item Show a clear notice around any public deployment and in the API documentation that responses are AI-generated simulations, not real quotes.
   \item Keep inference stateless (no multi-turn manipulation) and limit \texttt{max\_new\_tokens} and \texttt{temperature} to reduce off-topic drift.
   \item Never use this persona model for automated posting, financial advice, or public communication without human review.
 \end{enumerate}
