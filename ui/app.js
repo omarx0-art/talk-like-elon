@@ -1,17 +1,21 @@
 /*
  * How to run:
- * 1. Change DEFAULT_API_URL below to your Codespaces public port 8000 URL, e.g.:
- *      "https://friendly-space-goggles-8000.app.github.dev"
- * 2. Open ui/index.html in a browser or serve it with:
+ * 1. Start the API in your Codespace (port 8000, visibility Public).
+ * 2. Point the interface at it, in any of these ways:
+ *      - DEFAULT_API_URL below (e.g. "https://your-codespace-8000.app.github.dev")
+ *      - the Endpoint panel in the top-right corner
+ *      - the URL parameter, e.g. index.html?api=https://your-codespace-8000.app.github.dev
+ * 3. Open ui/index.html in a browser or serve it with:
  *      python -m http.server 3000 --directory ui
  */
 
 // Single setting for the API base URL (no trailing slash).
 const DEFAULT_API_URL = "http://localhost:8000";
 const STORAGE_KEY = "talk_like_elon_api_url";
+const QUERY_API_URL = new URLSearchParams(window.location.search).get("api");
 
 const state = {
-  apiUrl: (localStorage.getItem(STORAGE_KEY) || DEFAULT_API_URL).replace(/\/+$/, ""),
+  apiUrl: (QUERY_API_URL || localStorage.getItem(STORAGE_KEY) || DEFAULT_API_URL).replace(/\/+$/, ""),
   loading: false,
   exchanges: [],
   timerId: null,

@@ -7,6 +7,7 @@ import time
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from huggingface_hub import hf_hub_download
 from llama_cpp import Llama
 from pydantic import BaseModel, Field, field_validator
@@ -87,6 +88,12 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     answer: str
     latency_ms: int
+
+
+@app.get("/", include_in_schema=False)
+def root() -> RedirectResponse:
+    """Send browsers that open the service root to the interactive docs."""
+    return RedirectResponse(url="/docs")
 
 
 @app.get("/health")

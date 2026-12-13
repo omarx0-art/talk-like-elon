@@ -1,6 +1,11 @@
 {
   "name": "Talk Like Elon - FastAPI Service",
   "image": "mcr.microsoft.com/devcontainers/python:3.11-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/sshd:1": {
+      "version": "latest"
+    }
+  },
   "postCreateCommand": "pip install --no-cache-dir -r requirements.txt",
   "forwardPorts": [8000],
   "portsAttributes": {

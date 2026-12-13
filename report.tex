@@ -57,7 +57,7 @@
   {\small AI Platforms \textbullet\ Fall 2026 \textbullet\ Prof. Dr. Yasser Foad \textbullet\ TA: Ahmed Yousri}\\[12pt]
   {\LARGE\bfseries Talk Like Elon}\\[6pt]
   {\large Fine-Tuning, Quantizing, and Deploying a Small LLM with FastAPI}\\[12pt]
-  {\normalsize \href{https://github.com/omarx0-art/talk-like-elon}{GitHub Repository} \quad|\quad \href{https://huggingface.co/n1ij7/talk-like-elon-llama-3.2-3b}{Hugging Face Model}}\\[8pt]
+  {\normalsize Team ID: \textbf{T14} \quad|\quad \href{https://github.com/omarx0-art/talk-like-elon}{GitHub Repository} \quad|\quad \href{https://huggingface.co/n1ij7/talk-like-elon-llama-3.2-3b}{Hugging Face Model}}\\[8pt]
   {\small
     Omar Ashraf Hassan (23010089) \textbullet\
     Abdelrahman Abdelsalam (23011664) \textbullet\
@@ -274,7 +274,7 @@ The repository includes \texttt{.devcontainer/devcontainer.json}, which installs
 \begin{lstlisting}
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 \end{lstlisting}
-On the 2-core / 8\,GB Codespace used for testing, the first start took \textbf{46\,s} in total (2.02\,GB GGUF download plus model load). After that the Hugging Face cache is local, so a restart is ready in about \textbf{3\,s}. The interactive documentation at \texttt{/docs} works, and a request that breaks the validation rules is rejected with HTTP 422, for example a blank question:
+On the 2-core / 8\,GB Codespace used for testing, the first start took \textbf{46\,s} in total (2.02\,GB GGUF download plus model load). After that the Hugging Face cache is local, so a restart is ready in about \textbf{3\,s}. The service root redirects to the interactive documentation at \texttt{/docs}, and a request that breaks the validation rules is rejected with HTTP 422, for example a blank question:
 \begin{lstlisting}
 POST /chat  {"question": "  "}  ->  HTTP 422
 {"detail":[{"type":"value_error","loc":["body","question"],
@@ -335,7 +335,7 @@ The measured CPU latency in Codespaces was \textbf{21.96\,s} and \textbf{22.71\,
 % -------------------- 7. USER INTERFACE --------------------
 \section{User Interface}
 
-We built a dark-mode web interface in the \texttt{ui/} folder using plain HTML, CSS, and JavaScript (zero build tools required). It connects directly to the public Codespaces port \texttt{8000} URL, lets the user configure \texttt{max\_new\_tokens}, \texttt{temperature}, and \texttt{seed}, shows \texttt{latency\_ms} on every answer, and displays clear error messages if the API is offline or returns an error. The API URL is kept in one setting (\texttt{DEFAULT\_API\_URL} in \texttt{ui/app.js}), can be changed from the \textbf{Endpoint} panel, and the page ends with a permanent notice that every answer is an AI simulation and not a real quote.
+We built a dark-mode web interface in the \texttt{ui/} folder using plain HTML, CSS, and JavaScript (zero build tools required). It connects directly to the public Codespaces port \texttt{8000} URL, lets the user configure \texttt{max\_new\_tokens}, \texttt{temperature}, and \texttt{seed}, shows \texttt{latency\_ms} on every answer, and displays clear error messages if the API is offline or returns an error. The API URL is kept in one setting (\texttt{DEFAULT\_API\_URL} in \texttt{ui/app.js}), can be changed from the \textbf{Endpoint} panel, or passed as \texttt{index.html?api=<url>}, and the page ends with a permanent notice that every answer is an AI simulation and not a real quote.
 
 \begin{figure}[H]
   \centering
