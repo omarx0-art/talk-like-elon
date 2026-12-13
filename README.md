@@ -26,6 +26,8 @@ fine-tuning, evaluation, 4-bit GGUF quantization, a FastAPI service and a web in
     └── devcontainer.json     # Codespaces setup: installs requirements, exposes port 8000
 ```
 
+A one-click Windows demo (demo_codespace.bat) and a full Codespaces guide are in [DEMO.md](DEMO.md).
+
 The model file is **not** part of this repository. The service downloads
 `talk-like-elon-llama-3.2-3b.Q4_K_M.gguf` from Hugging Face on startup.
 
