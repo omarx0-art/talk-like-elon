@@ -1,0 +1,9 @@
+# Keep line endings predictable across platforms
+* text=auto
+*.sh text eol=lf
+*.bat text eol=crlf
+*.ipynb -text
+*.json -text
+*.pdf -text
+*.png -text
+*.gguf -text
