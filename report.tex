@@ -1,0 +1,392 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=0.95in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{accent}{HTML}{1F4E79}
+\definecolor{codebg}{HTML}{F6F7F9}
+\definecolor{rulegray}{HTML}{D0D7DE}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=accent,
+  urlcolor=accent,
+  pdftitle={Talk Like Elon - Course Project Report},
+  pdfauthor={Alexandria University - AI Platforms}
+}
+
+\lstset{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\small,
+  frame=single,
+  rulecolor=\color{rulegray},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=6pt,
+  xrightmargin=6pt
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small Talk Like Elon --- Course Project Report}
+\rhead{\small AI Platforms (Fall 2026)}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% -------------------- TITLE BLOCK --------------------
+\begin{center}
+  {\small Faculty of Computers and Data Science --- Alexandria University}\\[2pt]
+  {\small AI Platforms \textbullet\ Fall 2026 \textbullet\ Prof. Dr. Yasser Foad \textbullet\ TA: Ahmed Yousri}\\[12pt]
+  {\LARGE\bfseries Talk Like Elon}\\[6pt]
+  {\large Fine-Tuning, Quantizing, and Deploying a Small LLM with FastAPI}\\[12pt]
+  {\normalsize \href{https://github.com/omarx0-art/talk-like-elon}{GitHub Repository} \quad|\quad \href{https://huggingface.co/n1ij7/talk-like-elon-llama-3.2-3b}{Hugging Face Model}}\\[8pt]
+  {\small
+    Omar Ashraf Hassan (23010089) \textbullet\
+    Abdelrahman Abdelsalam (23011664) \textbullet\
+    Osama Gamal Ragab (23010046) \textbullet\
+    Shehab Ahmed Hammam (23010042) \textbullet\
+    Sohayl Islam Anwer (23012045)
+  }
+\end{center}
+
+\hrule
+\vspace{8pt}
+\tableofcontents
+\vspace{8pt}
+\hrule
+\vspace{10pt}
+
+% -------------------- 1. DATASET --------------------
+\section{Dataset}
+
+\subsection{Data Collection and Cleaning}
+To train a model that answers like Elon Musk, we built a clean question--answer dataset saved as \texttt{data/elon\_qa.json}. We combined two sources in \texttt{data\_pipeline.ipynb}:
+\begin{enumerate}
+  \item \textbf{Interview Transcripts (\texttt{elon-musk-interviews.com}):} 782 verified question--answer pairs across 30 interviews.
+  \item \textbf{Hugging Face Corpus (\texttt{53gf4u1t/great-minds-character-corpus}):} 11,180 additional question--answer pairs from interviews, earnings calls, and shareholder Q\&A sessions.
+\end{enumerate}
+
+Together, we started with \textbf{11,962 candidate pairs}. Many raw pairs were noisy, too short, or depended on earlier conversation context. We applied strict filtering rules:
+\begin{itemize}
+  \item Removed pairs with very short answers (3,105 dropped), very long answers (536 dropped), or invalid question length (1,701 dropped).
+  \item Removed exact duplicates (68 dropped) and near-duplicates (314 dropped).
+  \item Removed context-dependent questions (2,308 dropped) and non-standalone questions (1,106 dropped) so every question makes sense on its own.
+  \item Removed non-English rows and bad answer token counts.
+\end{itemize}
+
+\subsection{Dataset Size, Split, and Examples}
+After cleaning, we kept \textbf{2,739 high-quality pairs} from 228 interview groups. We split the data by interview group (so questions from the same interview stay in the same split) using an 80\% / 10\% / 10\% ratio.
+
+\begin{table}[H]
+  \centering
+  \caption{Final dataset split in \texttt{data/elon\_qa.json}.}
+  \begin{tabular}{@{}lcc@{}}
+    \toprule
+    \textbf{Split} & \textbf{Number of Pairs} & \textbf{Percentage} \\
+    \midrule
+    Train & 2,191 & 80.0\% \\
+    Validation & 274 & 10.0\% \\
+    Test & 274 & 10.0\% \\
+    \midrule
+    \textbf{Total} & \textbf{2,739} & \textbf{100.0\%} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{Two sample question--answer pairs from \texttt{data/elon\_qa.json}.}
+  \begin{tabularx}{\linewidth}{@{}p{0.34\linewidth}X@{}}
+    \toprule
+    \textbf{Question (Interviewer)} & \textbf{Answer (Elon Musk)} \\
+    \midrule
+    Do you do all these things every day? Do you work on all of them in a single day? &
+    No. But I do have a long work day. Yeah, so I work a lot. \\
+    \addlinespace
+    When do you get to cash flow breakeven after debt? &
+    This is where we need to focus on the EBITDA, yes. I mean, we're getting to the point where we're close to having the total expenditures for the company excluding debt roughly equal to the debt. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% -------------------- 2. BASE MODEL --------------------
+\section{Base Model}
+
+We chose \textbf{\texttt{unsloth/Llama-3.2-3B-Instruct}} as our base model. It has \textbf{3 billion parameters}, which fits the project rule (1B to 4B parameters). We selected this model for three practical reasons:
+\begin{itemize}
+  \item \textbf{Strong instruction following:} The Instruct version already understands chat roles (\texttt{system}, \texttt{user}, \texttt{assistant}) and gives clear answers out of the box.
+  \item \textbf{Fits free Colab T4 GPU:} With 4-bit QLoRA in Unsloth, it trains comfortably inside the 14.56\,GB VRAM of a free Tesla T4 GPU.
+  \item \textbf{Fast CPU deployment:} After 4-bit \texttt{Q4\_K\_M} quantization, the file size is only 2.02\,GB, so it runs on CPU inside GitHub Codespaces without a GPU.
+\end{itemize}
+
+% -------------------- 3. FINE-TUNING --------------------
+\section{Fine-Tuning}
+
+We fine-tuned the model in \texttt{notebook.ipynb} on Google Colab using a \textbf{Tesla T4 GPU} (14.56\,GB memory) and \textbf{Unsloth} with QLoRA. Every training example used the Llama-3 chat template with the following system prompt (copied unchanged into \texttt{app/config.py}):
+\begin{lstlisting}
+Answer directly and naturally, using concise first-person language.
+\end{lstlisting}
+
+\begin{table}[H]
+  \centering
+  \caption{Unsloth and LoRA training configuration.}
+  \begin{tabular}{@{}ll@{\hspace{2em}}ll@{}}
+    \toprule
+    \textbf{Parameter} & \textbf{Value} & \textbf{Parameter} & \textbf{Value} \\
+    \midrule
+    LoRA rank ($r$) & 16 & Epochs & 2 \\
+    LoRA alpha ($\alpha$) & 16 & Total steps & 546 \\
+    LoRA dropout & 0.0 & Batch size / grad accum & 2 / 4 (eff. 8) \\
+    Max sequence length & 2,048 & Learning rate & $2 \times 10^{-4}$ \\
+    Hardware & Tesla T4 (14.56\,GB) & Training time & 976.56\,s ($\approx$ 16.3\,min) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The training loss started at \textbf{3.138} (step 10) and dropped steadily to a final average training loss of \textbf{2.435} at step 546. Validation loss was \textbf{2.493} at epoch 1 and \textbf{2.498} at epoch 2, which shows the model learned the target style without strong overfitting.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.86\linewidth]{report_assets/fig_loss_curve.png}
+  \caption{Training and validation loss across 546 steps (2 epochs) from \texttt{outputs/training\_log.csv}.}
+\end{figure}
+
+% -------------------- 4. EVALUATION --------------------
+\section{Evaluation}
+
+\subsection{Evaluation Method}
+One metric alone cannot measure whether a model ``talks like Elon''. Therefore, we evaluated the models on 100 held-out test questions using four complementary methods:
+\begin{enumerate}
+  \item \textbf{Test Answer Perplexity:} Measures how well the model predicts real Elon Musk answers on the test split (lower is better).
+  \item \textbf{ROUGE-L and Embedding Similarity:} Measures word overlap and semantic similarity against reference answers.
+  \item \textbf{Style Marker Analysis:} Counts average answer length, sentence length, and Elon's common conversational phrases (\textit{``you know''}, \textit{``i mean''}, \textit{``sort of''}).
+  \item \textbf{Side-by-Side Comparison:} Checks real generated answers from \texttt{outputs/side\_by\_side.csv} to inspect tone and failure cases.
+\end{enumerate}
+
+\subsection{Quantitative Results}
+
+\begin{table}[H]
+  \centering
+  \caption{Comparison of base, prompt-engineered base, and fine-tuned models (\texttt{outputs/}).}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}lccccc@{}}
+    \toprule
+    \textbf{Model} & \textbf{Perplexity $\downarrow$} & \textbf{ROUGE-L $\uparrow$} & \textbf{Embed. Sim.} & \textbf{Avg Words} & \textbf{``i mean'' / ``sort of''} \\
+    \midrule
+    Real Elon (Reference) & --- & --- & --- & 79.60 & 38 / 24 \\
+    Base & 29.44 & 0.123 & 0.363 & 98.32 & 0 / 0 \\
+    Base + Elon prompt & --- & 0.134 & 0.397 & 123.47 & 16 / 0 \\
+    \textbf{Fine-tuned (QLoRA)} & \textbf{12.32} & \textbf{0.147} & 0.305 & \textbf{65.17} & \textbf{100 / 38} \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+Perplexity dropped sharply from \textbf{29.44} (base) to \textbf{12.32} (fine-tuned), and ROUGE-L improved from \textbf{0.123} to \textbf{0.147}. The base model produces long, formal answers (98--123 words) with almost no conversational fillers. The fine-tuned model produces shorter, direct answers (65.2 words on average) that match Elon's spoken style much better.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.94\linewidth]{report_assets/fig_eval_comparison.png}
+  \caption{Evaluation metrics and average response length across models (\texttt{outputs/text\_metrics.csv} and \texttt{outputs/style\_stats.csv}).}
+\end{figure}
+
+\subsection{Side-by-Side Examples and Failure Case}
+
+\begin{table}[H]
+  \centering
+  \caption{Side-by-side answers from \texttt{outputs/side\_by\_side.csv} (including a failure case in Row 0).}
+  \begin{tabularx}{\linewidth}{@{}p{0.23\linewidth}p{0.35\linewidth}X@{}}
+    \toprule
+    \textbf{Test Question} & \textbf{Base Model} & \textbf{Fine-Tuned Model} \\
+    \midrule
+    \textit{Success (Row 3):} When do you get to cash flow breakeven after debt? &
+    I'm not a personal finance expert, but I can provide a general outline... 1. Debt amount and interest rates... &
+    Well, I think we're going to be cash flow positive in about two years. \\
+    \addlinespace
+    \textit{Success (Row 7):} You've called it a hobby. This is what an Elon Musk hobby looks like. &
+    I've been known to dabble in some pretty ambitious projects in my free time. Like, have you seen my Neuralink team's progress... &
+    Yeah, I mean, I think it's a hobby, but it's a very intense hobby. I mean, I'm not just playing around with it. I'm actually working on it. \\
+    \addlinespace
+    \textit{Failure (Row 0):} Yeah, so they'll just sit there and spin on that thing that's just like, ``Why do we even have this in the first place?'' &
+    I know what you mean. It can be frustrating to see things that seem unnecessary or outdated just sitting there... &
+    Yeah, I mean, I think it's just a matter of time before we have a self-driving car that's better than a human. \textit{(Off-topic hallucination)} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\textbf{Where the model fails:} In Row 0, the question is vague and does not mention cars. The fine-tuned model keeps Elon's speaking style (\textit{``Yeah, I mean...''}) but jumps to an unrelated topic (self-driving cars). This happens because the small 3B model relies heavily on frequent training topics when a question is unclear.
+
+% -------------------- 5. QUANTIZATION --------------------
+\section{Quantization}
+
+We exported the fine-tuned model to GGUF format with \textbf{4-bit \texttt{Q4\_K\_M} quantization} and tested it on CPU using \texttt{llama-cpp-python} on 20 held-out test questions (\texttt{outputs/quantization.csv}).
+
+\begin{table}[H]
+  \centering
+  \caption{Model size, quality, and speed before and after \texttt{Q4\_K\_M} quantization.}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    \textbf{Version} & \textbf{Size (GB)} & \textbf{ROUGE-L} & \textbf{Embed. Sim.} & \textbf{Measured Speed} \\
+    \midrule
+    Fine-tuned (16-bit merged) & 6.44 & 0.143 & 0.256 & 2.09\,s / answer (T4 GPU) \\
+    Q4\_K\_M (GGUF) & \textbf{2.02} & 0.119 & 0.259 & 2.23\,tokens / s (Colab CPU) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Quantization reduced the model size by \textbf{68.7\%} (from 6.44\,GB to 2.02\,GB). Semantic embedding similarity stayed almost identical (0.256 vs.\ 0.259), and the direct cosine similarity between the fine-tuned and \texttt{Q4\_K\_M} answers was \textbf{0.562}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\linewidth]{report_assets/fig_quantization.png}
+  \caption{Comparison of model size and answer quality before and after \texttt{Q4\_K\_M} quantization.}
+\end{figure}
+
+% -------------------- 6. DEPLOYMENT --------------------
+\section{Deployment}
+
+The quantized GGUF model is hosted publicly on Hugging Face and the service, notebooks and interface live in a public GitHub repository:
+\begin{center}
+  \url{https://huggingface.co/n1ij7/talk-like-elon-llama-3.2-3b}\\
+  \url{https://github.com/omarx0-art/talk-like-elon}
+\end{center}
+
+\subsection{FastAPI Service and GitHub Codespaces Setup}
+The repository includes \texttt{.devcontainer/devcontainer.json}, which installs all Python packages from \texttt{requirements.txt} in \texttt{postCreateCommand} and forwards port \texttt{8000} with public visibility. Inside \texttt{app/main.py}, the service downloads \texttt{talk-like-elon-llama-3.2-3b.Q4\_K\_M.gguf} from Hugging Face (the file is never committed to GitHub), loads it once during the FastAPI lifespan on CPU (\texttt{n\_gpu\_layers=0}), validates every request with Pydantic, enables CORS, and starts with one command:
+\begin{lstlisting}
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+\end{lstlisting}
+On the 2-core / 8\,GB Codespace used for testing, the first start took \textbf{46\,s} in total (2.02\,GB GGUF download plus model load). After that the Hugging Face cache is local, so a restart is ready in about \textbf{3\,s}. The interactive documentation at \texttt{/docs} works, and a request that breaks the validation rules is rejected with HTTP 422, for example a blank question:
+\begin{lstlisting}
+POST /chat  {"question": "  "}  ->  HTTP 422
+{"detail":[{"type":"value_error","loc":["body","question"],
+  "msg":"Value error, question must not be empty or whitespace only", ...}]}
+\end{lstlisting}
+
+A light repetition penalty ($r_p = 1.3$) and \texttt{top\_p} $= 0.9$ are applied to every request. Without them, greedy decoding on a 3B model can fall into loops and repeat the same sentence until \texttt{max\_new\_tokens} is reached.
+
+\subsection{Example API Requests and Responses}
+All examples below were sent to the public Codespaces URL; long JSON strings are wrapped here to fit the page.
+
+\textbf{1. Health Check (\texttt{GET /health}):}
+\begin{lstlisting}
+{
+  "status": "ok",
+  "model": "n1ij7/talk-like-elon-llama-3.2-3b",
+  "base_model": "unsloth/Llama-3.2-3B-Instruct",
+  "quantization": "Q4_K_M"
+}
+\end{lstlisting}
+
+\textbf{2. Chat Request 1 (\texttt{POST /chat}, deterministic decoding):}
+\begin{lstlisting}
+Request:
+{
+  "question": "What do you think about Mars?",
+  "max_new_tokens": 128,
+  "temperature": 0.0,
+  "seed": 42
+}
+
+Response (HTTP 200):
+{
+  "answer": "I think Mars is a great place to go. I mean, it's not like we're going there tomorrow or anything. It'll take us about 6-7 months of travel time and then you've got the landing phase that takes another few days. So if everything goes well with no issues at all, maybe in two years from now we could have a permanent city on Mars.",
+  "latency_ms": 21956
+}
+\end{lstlisting}
+
+\textbf{3. Chat Request 2 (\texttt{POST /chat}, sampled decoding):}
+\begin{lstlisting}
+Request:
+{
+  "question": "What do you think about AI safety?",
+  "max_new_tokens": 128,
+  "temperature": 0.7,
+  "seed": 7
+}
+
+Response (HTTP 200):
+{
+  "answer": "I think the AI safety is a very important thing to be concerned about. It's sort of like, well, what does it mean for something that can make its own decisions and not just follow rules? So if we have an advanced robot or computer system that could potentially outsmart us in many ways - then I guess you don't want them doing things where they're trying to cause harm to people.",
+  "latency_ms": 22711
+}
+\end{lstlisting}
+
+The measured CPU latency in Codespaces was \textbf{21.96\,s} and \textbf{22.71\,s} for 128 generated tokens (about 5--6 tokens/s on 2 vCPU), measured by the service itself and confirmed by the wall-clock time of the HTTP call.
+
+% -------------------- 7. USER INTERFACE --------------------
+\section{User Interface}
+
+We built a dark-mode web interface in the \texttt{ui/} folder using plain HTML, CSS, and JavaScript (zero build tools required). It connects directly to the public Codespaces port \texttt{8000} URL, lets the user configure \texttt{max\_new\_tokens}, \texttt{temperature}, and \texttt{seed}, shows \texttt{latency\_ms} on every answer, and displays clear error messages if the API is offline or returns an error. The API URL is kept in one setting (\texttt{DEFAULT\_API\_URL} in \texttt{ui/app.js}), can be changed from the \textbf{Endpoint} panel, and the page ends with a permanent notice that every answer is an AI simulation and not a real quote.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth]{report_assets/fig_ui_console.png}
+  \caption{Dark-mode web interface (\texttt{ui/index.html}) answering a live question through the public Codespaces URL. The latency is shown for the answer and the session telemetry tracks the active host.}
+\end{figure}
+
+% -------------------- 8. TEAM WORK --------------------
+\section{Team Work}
+
+\begin{table}[H]
+  \centering
+  \caption{Team member responsibilities.}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.235\linewidth}@{\hspace{6pt}}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Member} & \textbf{Assigned Tasks} \\
+    \midrule
+    \textbf{Omar Ashraf Hassan}\newline 23010089 &
+    Dataset collection from \texttt{elon-musk-interviews.com}, cleaning pipeline and
+    train/validation/test split in \texttt{data\_pipeline.ipynb}; repository structure. \\
+    \addlinespace[2pt]
+    \textbf{Abdelrahman Abdelsalam}\newline 23011664 &
+    Base model selection and QLoRA fine-tuning with Unsloth in \texttt{notebook.ipynb}. \\
+    \addlinespace[2pt]
+    \textbf{Osama Gamal Ragab}\newline 23010046 &
+    Evaluation design: perplexity, ROUGE-L, embedding similarity, style markers and failure analysis. \\
+    \addlinespace[2pt]
+    \textbf{Shehab Ahmed Hammam}\newline 23010042 &
+    \texttt{Q4\_K\_M} GGUF export, CPU speed measurement and Hugging Face model publishing. \\
+    \addlinespace[2pt]
+    \textbf{Sohayl Islam Anwer}\newline 23012045 &
+    FastAPI backend, GitHub Codespaces setup, web interface in \texttt{ui/} and report compilation. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% -------------------- 9. LIMITATIONS AND ETHICS --------------------
+\section{Limitations and Ethics}
+
+Because this model speaks in the first person as a real public figure (Elon Musk), it carries important limitations and ethical risks:
+\begin{itemize}
+  \item \textbf{Hallucination of false statements:} As seen in our evaluation failure case, the model can invent opinions, timelines, or quotes that Elon Musk never actually said.
+  \item \textbf{Impersonation and misinformation:} Users might mistake generated text for real statements, especially on financial, political, or safety topics.
+  \item \textbf{Outdated or biased knowledge:} The model only reflects patterns in the collected interview dataset and cannot verify facts in real time.
+\end{itemize}
+
+\textbf{How to reduce these risks:}
+\begin{enumerate}
+  \item Always show a clear notice in the UI and API documentation that responses are AI-generated simulations, not real quotes.
+  \item Keep inference stateless (no multi-turn manipulation) and limit \texttt{max\_new\_tokens} and \texttt{temperature} to reduce off-topic drift.
+  \item Never use this persona model for automated posting, financial advice, or public communication without human review.
+\end{enumerate}
+
+\end{document}

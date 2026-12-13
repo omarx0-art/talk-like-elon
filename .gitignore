@@ -1,0 +1,15 @@
+# Never commit model weights, virtualenvs, or Python caches
+*.gguf
+*.bin
+*.safetensors
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.env
+.ipynb_checkpoints/
+tmp/
+.DS_Store
+Thumbs.db
